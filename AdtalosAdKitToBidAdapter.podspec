@@ -35,6 +35,7 @@ Pod::Spec.new do |spec|
 
   spec.dependency 'AdtalosAdKit', '~> 1.1.9'
   spec.dependency 'ToBid-iOS', '~> 4.7.3'
+  spec.dependency 'SDWebImage'
   
   spec.pod_target_xcconfig = {
     'IPHONEOS_DEPLOYMENT_TARGET' => '12.0'
