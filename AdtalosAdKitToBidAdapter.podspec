@@ -33,7 +33,7 @@ Pod::Spec.new do |spec|
     :tag => spec.version.to_s
   }
 
-  spec.dependency 'AdtalosAdKit', '~> 1.1.3'
+  spec.dependency 'AdtalosAdKit', '~> 1.1.9'
   spec.dependency 'ToBid-iOS', '~> 4.7.3'
   
   spec.pod_target_xcconfig = {
