@@ -48,16 +48,13 @@ final class AdtalosToBidNativeAdManager: NSObject, Listener, VideoListener,
   }
 
   func handleBidResult(_ result: AWMMediaBidResult!) {
-    guard let ad = nativeAd, ad.isLoaded else { return }
+    guard let ad = nativeAd else { return }
     if result.win {
       let bidPrice = Int64(result.winnerPrice)
       guard ad.price == bidPrice else { return }
       ad.sendWinNotice(bidPrice)
     } else {
       ad.sendLossNotice(.otherFilter)
-      DispatchQueue.main.async {
-        ad.destroy()
-      }
     }
   }
 

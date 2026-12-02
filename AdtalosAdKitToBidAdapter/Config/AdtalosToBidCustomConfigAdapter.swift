@@ -127,6 +127,11 @@ public final class AdtalosToBidCustomConfigAdapter: NSObject, AWMCustomConfigAda
       joinKey2: joinKey2
     )
 
+    SDK.setAdnInfo(
+      platform: "tobid",
+      version: AdtalosToBidAdapterUtils.adapterSDKVersion
+    )
+
     AdtalosToBidAdapterUtils.reportToBidEvent(.tobidInit, ad: nil)
 
     DispatchQueue.main.async { [weak self] in

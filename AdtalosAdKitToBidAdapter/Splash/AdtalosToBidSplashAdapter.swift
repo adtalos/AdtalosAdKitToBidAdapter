@@ -52,9 +52,8 @@ public final class AdtalosToBidSplashAdapter: NSObject, @preconcurrency AWMCusto
 
   // MARK: - Ad Show
   public func showSplashAd(in window: UIWindow!, parameter: AWMParameter!) {
-    guard mediatedAdStatus() else {
-      let error = AdtalosToBidAdapterUtils.makeError("Splash not ready", code: -3001)
-      bridge?.splashAdDidShowFailed(self, error: error)
+    guard splashAd != nil else {
+      reportShowFailure()
       return
     }
 
@@ -63,12 +62,13 @@ public final class AdtalosToBidSplashAdapter: NSObject, @preconcurrency AWMCusto
       // ToBid 对外要求传入 Window；这里取其根控制器作为真正的广告承载容器。
       guard let window = window, let viewController = window.rootViewController else {
         // 无法取得根控制器时，使用广告对象自身的展示逻辑兜底。
-        ad.show()
+        if !ad.show() {
+          self.reportShowFailure()
+        }
         return
       }
       if let bottomView = bottomView {
         // 底部 View 必须和广告放在同一个 VC 层级，避免直接挂在 Window 上压住落地页。
-        viewController.view.addSubview(bottomView)
         let size =
           bottomView.bounds.size == .zero ? CGSize(width: window.bounds.width, height: 0)
           : bottomView.bounds.size
@@ -79,16 +79,25 @@ public final class AdtalosToBidSplashAdapter: NSObject, @preconcurrency AWMCusto
           height: size.height
         )
         // 统一使用 VC 承载广告，点击后落地页可正常显示在开屏广告上方。
-        _ = ad.show(viewController: viewController, frame: CGRect(
+        guard ad.show(viewController: viewController, frame: CGRect(
           x: 0,
           y: 0,
           width: window.bounds.width,
           height: viewController.view.bounds.height - bottomView.frame.height
-        ))
-      } else {
-        ad.show()
+        )) else {
+          self.reportShowFailure()
+          return
+        }
+        viewController.view.addSubview(bottomView)
+      } else if !ad.show() {
+        self.reportShowFailure()
       }
     }
+  }
+
+  private func reportShowFailure() {
+    let error = AdtalosToBidAdapterUtils.makeError("Splash not ready", code: -3001)
+    bridge?.splashAdDidShowFailed(self, error: error)
   }
 
   // MARK: - 回调客户端竞价结果

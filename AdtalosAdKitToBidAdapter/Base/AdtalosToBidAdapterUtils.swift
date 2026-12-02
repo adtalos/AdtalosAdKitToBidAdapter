@@ -18,7 +18,7 @@ enum ToBidAdapterEvent: Int32 {
 }
 
 enum AdtalosToBidAdapterUtils {
-  static let adapterSDKVersion: String = "1.0.1"
+  static let adapterSDKVersion: String = "1.0.3"
 
   static func ecpmExt(fromPrice price: Int64) -> [String: Any] {
     [
@@ -35,14 +35,11 @@ enum AdtalosToBidAdapterUtils {
   }
 
   static func applyBidResult(_ result: AWMMediaBidResult, to ad: BaseAd?) {
-    guard let ad, ad.isLoaded else { return }
+    guard let ad else { return }
     if result.win {
       ad.sendWinNotice(Int64(result.winnerPrice))
     } else {
       ad.sendLossNotice(.otherFilter)
-      DispatchQueue.main.async {
-        ad.destroy()
-      }
     }
   }
 

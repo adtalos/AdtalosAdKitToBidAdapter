@@ -50,17 +50,23 @@ public final class AdtalosToBidRewardVideoAdapter: NSObject,
   public func showAd(
     fromRootViewController viewController: UIViewController, parameter: AWMParameter
   ) -> Bool {
-    guard let ad = rewardVideoAd, ad.isLoaded else {
-      let error = AdtalosToBidAdapterUtils.makeError("Reward video not ready", code: -2001)
-      bridge?.rewardedVideoAdDidShowFailed?(self, error: error)
+    guard rewardVideoAd != nil else {
+      reportShowFailure()
       return false
     }
 
     DispatchQueue.main.async { [weak self] in
       guard let self = self, let rewardVideoAd = self.rewardVideoAd else { return }
-      rewardVideoAd.show()
+      if !rewardVideoAd.show() {
+        self.reportShowFailure()
+      }
     }
     return true
+  }
+
+  private func reportShowFailure() {
+    let error = AdtalosToBidAdapterUtils.makeError("Reward video not ready", code: -2001)
+    bridge?.rewardedVideoAdDidShowFailed?(self, error: error)
   }
 
   public func didReceive(_ result: AWMMediaBidResult!) {

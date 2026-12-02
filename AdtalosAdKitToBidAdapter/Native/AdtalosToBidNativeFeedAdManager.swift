@@ -40,16 +40,13 @@ final class AdtalosToBidNativeFeedAdManager: NSObject, Listener, VideoListener,
 
   @MainActor
   func load(placementId: String, adSize: CGSize) {
-    let size = adSize
-    let width = size.width > 0 ? size.width : UIScreen.main.bounds.width
-    let height = size.height
-
-    let ad: FeedAd = {
-      guard width > 0, height > 0 else {
-        return FeedAd(unitID: placementId)
-      }
-      return FeedAd(frame: CGRect(x: 0, y: 0, width: width, height: height), unitID: placementId)
-    }()
+    let ad = FeedAd(
+      frame: CGRect(
+        x: 0, y: 0,
+        width: adSize.width > 0 ? adSize.width : UIScreen.main.bounds.width,
+        height: adSize.height > 0 ? adSize.height : 0
+      ),
+      unitID: placementId)
     feedAd = ad
     ad.listener = self
     ad.videoListener = self
@@ -59,16 +56,13 @@ final class AdtalosToBidNativeFeedAdManager: NSObject, Listener, VideoListener,
   }
 
   func handleBidResult(_ result: AWMMediaBidResult!) {
-    guard let ad = feedAd, ad.isLoaded else { return }
+    guard let ad = feedAd else { return }
     if result.win {
       let bidPrice = Int64(result.winnerPrice)
       guard ad.price == bidPrice else { return }
       ad.sendWinNotice(bidPrice)
     } else {
       ad.sendLossNotice(.otherFilter)
-      DispatchQueue.main.async {
-        ad.destroy()
-      }
     }
   }
 

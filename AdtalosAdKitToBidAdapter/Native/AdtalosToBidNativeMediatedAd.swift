@@ -7,6 +7,7 @@
 
 import AdtalosAdKit
 import Foundation
+import SDWebImage
 import UIKit
 import WindMillSDK
 
@@ -41,7 +42,8 @@ final class AdtalosToBidNativeMaterialData: NSObject, AWMMediatedNativeAdData {
     desc = response.desc
     iconUrl = response.iconURL
     callToAction = response.buttonText
-    imageUrlList = response.imageURLList
+    imageUrlList = response.imageURLList.isEmpty
+      ? (response.imageURL.isEmpty ? [] : [response.imageURL]) : response.imageURLList
     videoUrl = response.videoURL
     adMode = AdtalosToBidNativeMediatedAdUtils.adMode(for: response)
     imageModelList = []
@@ -83,8 +85,11 @@ final class AdtalosToBidNativeSelfRenderViewCreator: NSObject,
   private weak var rootViewController: UIViewController?
   private lazy var placeholderInteractive = UIView(frame: .zero)
   private lazy var emptyMedia = UIView(frame: .zero)
-  private lazy var emptyLogo = UIView(
-    frame: CGRect(origin: CGPointZero, size: nativeAd?.nativeResponse?.logo?.size ?? CGSizeZero))
+  private lazy var logoImageView: UIImageView = {
+    let view = UIImageView(frame: CGRect(x: 0, y: 0, width: 20, height: 20))
+    view.contentMode = .scaleAspectFit
+    return view
+  }()
   private lazy var emptyDislike: UIButton = UIButton(type: .custom)
 
   private lazy var mainImageView: UIImageView = {
@@ -105,14 +110,12 @@ final class AdtalosToBidNativeSelfRenderViewCreator: NSObject,
   }
 
   @objc var adLogoView: UIView {
-    guard let logo = nativeAd?.nativeResponse?.logo else {
-      return emptyLogo
+    let urlString = nativeAd?.nativeResponse?.logoURL ?? ""
+    let url = urlString.isEmpty ? nil : URL(string: urlString)
+    if logoImageView.sd_imageURL != url {
+      logoImageView.sd_setImage(with: url)
     }
-    let view = UIView(frame: CGRect(origin: CGPointZero, size: logo.size))
-    let imageView = UIImageView(frame: view.bounds)
-    imageView.image = logo
-    view.addSubview(imageView)
-    return view
+    return logoImageView
   }
 
   @objc var dislikeBtn: UIButton {
@@ -151,12 +154,18 @@ final class AdtalosToBidNativeSelfRenderViewCreator: NSObject,
   }
 
   func unregisterDataObject() {
+    mainImageView.sd_cancelCurrentImageLoad()
+    logoImageView.sd_cancelCurrentImageLoad()
     onUnregister()
   }
 
   private func syncMainImageView() {
-    mainImageView.image =
-      nativeAd?.nativeResponse?.image ?? nativeAd?.nativeResponse?.imageList.first
+    guard let response = nativeAd?.nativeResponse else { return }
+    let urlString = response.imageURL.isEmpty ? response.imageURLList.first ?? "" : response.imageURL
+    let url = urlString.isEmpty ? nil : URL(string: urlString)
+    if mainImageView.sd_imageURL != url {
+      mainImageView.sd_setImage(with: url)
+    }
   }
 }
 
@@ -217,7 +226,7 @@ final class AdtalosToBidNativeFeedViewCreator: NSObject,
 
   func registerContainer(_ containerView: UIView, withClickableViews clickableViews: [UIView]) {
     onRefreshData?()
-    guard let feedAd = feedAd, feedAd.isLoaded, let feedView = feedAd.view else { return }
+    guard let feedView = feedAd?.view else { return }
 
     self.container = containerView
     self.frameObserver?.invalidate()

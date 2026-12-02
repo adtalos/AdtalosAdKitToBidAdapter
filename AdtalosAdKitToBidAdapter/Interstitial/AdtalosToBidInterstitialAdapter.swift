@@ -44,17 +44,23 @@ public final class AdtalosToBidInterstitialAdapter: NSObject,
   public func showAd(
     fromRootViewController viewController: UIViewController, parameter: AWMParameter
   ) -> Bool {
-    guard let ad = interstitialAd, ad.isLoaded else {
-      let error = AdtalosToBidAdapterUtils.makeError("Interstitial not ready", code: -1001)
-      bridge?.interstitialAdDidShowFailed?(self, error: error)
+    guard interstitialAd != nil else {
+      reportShowFailure()
       return false
     }
 
     DispatchQueue.main.async { [weak self] in
       guard let self = self, let interstitialAd = self.interstitialAd else { return }
-      interstitialAd.show()
+      if !interstitialAd.show() {
+        self.reportShowFailure()
+      }
     }
     return true
+  }
+
+  private func reportShowFailure() {
+    let error = AdtalosToBidAdapterUtils.makeError("Interstitial not ready", code: -1001)
+    bridge?.interstitialAdDidShowFailed?(self, error: error)
   }
 
   public func didReceive(_ result: AWMMediaBidResult!) {
