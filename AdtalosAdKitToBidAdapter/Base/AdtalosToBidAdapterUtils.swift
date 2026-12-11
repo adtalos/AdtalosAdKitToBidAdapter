@@ -18,7 +18,7 @@ enum ToBidAdapterEvent: Int32 {
 }
 
 enum AdtalosToBidAdapterUtils {
-  static let adapterSDKVersion: String = "1.0.3"
+  static let adapterSDKVersion: String = "1.0.4"
 
   static func ecpmExt(fromPrice price: Int64) -> [String: Any] {
     [

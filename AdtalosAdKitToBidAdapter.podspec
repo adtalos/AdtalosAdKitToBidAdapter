@@ -9,7 +9,7 @@
 Pod::Spec.new do |spec|
 
   spec.name         = "AdtalosAdKitToBidAdapter"
-  spec.version      = "1.0.3"
+  spec.version      = "1.0.4"
   spec.summary      = "AdtalosAdKit 广告 SDK 的ToBid Adapter"
 
   spec.description  = <<-DESC
@@ -33,7 +33,7 @@ Pod::Spec.new do |spec|
     :tag => spec.version.to_s
   }
 
-  spec.dependency 'AdtalosAdKit', '~> 1.1.9'
+  spec.dependency 'AdtalosAdKit', '~> 1.1.10'
   spec.dependency 'ToBid-iOS', '~> 4.7.3'
   spec.dependency 'SDWebImage'
   

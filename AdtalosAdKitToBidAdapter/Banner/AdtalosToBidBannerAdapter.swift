@@ -27,29 +27,28 @@ public final class AdtalosToBidBannerAdapter: NSObject, @preconcurrency AWMCusto
   }
 
   public func loadAd(withPlacementId placementId: String, parameter: AWMParameter) {
-    let width = UIScreen.main.bounds.width
-    let height = width * 5 / 32
-
-    let expectSize: CGSize = {
-      if let sizeValue = parameter.extra[AWMAdLoadingParamBannerExpectSize] as? NSValue {
-        return sizeValue.cgSizeValue
-      }
-      if let sizeStr = parameter.customInfo?["adSize"] as? String {
-        return NSCoder.cgSize(for: sizeStr)
-      }
-      return CGSize(width: width, height: height)
-    }()
-
-    let frame = CGRect(
-      origin: .zero, size: expectSize == .zero ? CGSize(width: width, height: height) : expectSize)
-    let bannerAd = BannerAd(frame: frame, unitID: placementId)
-    self.bannerAd = bannerAd
-    bannerAd.listener = bannerDelegate
-    bannerAd.autoRetry = 0
-    AdtalosToBidAdapterUtils.reportToBidEvent(.tobidLoad, ad: bannerAd)
-
     DispatchQueue.main.async { [weak self] in
-      guard let self = self, let bannerAd = self.bannerAd else { return }
+      guard let self else { return }
+      let width = UIScreen.main.bounds.width
+      let height = width * 5 / 32
+
+      let expectSize: CGSize = {
+        if let sizeValue = parameter.extra[AWMAdLoadingParamBannerExpectSize] as? NSValue {
+          return sizeValue.cgSizeValue
+        }
+        if let sizeStr = parameter.customInfo?["adSize"] as? String {
+          return NSCoder.cgSize(for: sizeStr)
+        }
+        return CGSize(width: width, height: height)
+      }()
+
+      let frame = CGRect(
+        origin: .zero, size: expectSize == .zero ? CGSize(width: width, height: height) : expectSize)
+      let bannerAd = BannerAd(frame: frame, unitID: placementId)
+      self.bannerAd = bannerAd
+      bannerAd.listener = bannerDelegate
+      bannerAd.autoRetry = 0
+      AdtalosToBidAdapterUtils.reportToBidEvent(.tobidLoad, ad: bannerAd)
       bannerAd.load()
     }
   }
