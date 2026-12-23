@@ -12,7 +12,8 @@ import WindMillSDK
 
 protocol AdtalosToBidNativeManager: AnyObject {
   var loadId: UUID { get }
-  func handleBidResult(_ result: AWMMediaBidResult!)
+  var isMediatedAdReady: Bool { get }
+  func handleBidResult(_ result: AWMMediaBidResult)
   @MainActor func tearDown()
 }
 
@@ -29,15 +30,16 @@ public final class AdtalosToBidNativeAdapter: NSObject, @preconcurrency AWMCusto
   }
 
   public func mediatedAdStatus() -> Bool {
-    true
+    guard let latestLoadId else { return false }
+    return activeManagers[latestLoadId]?.isMediatedAdReady ?? false
   }
 
-  public func loadAd(withPlacementId placementId: String, adSize: CGSize, parameter: AWMParameter) {
-    let custom = parameter.customInfo as? [String: Any]
-    let appConfig = parameter.extra?[AWMAdLoadingParamMediaExtra] as? [String: Any]
+  public func loadAd(placementId: String, adSize: CGSize, parameter: AWMParameter) {
+    let custom = parameter.customInfo
+    let appConfig = parameter.extra[WindMillConstant.MediaExtra] as? [String: Any]
     let selfRender = AdtalosToBidNativeMediatedAdUtils.isSelfRender(customInfo: custom)
 
-    DispatchQueue.main.async { [weak self] in
+    AdtalosToBidAdapterUtils.loadOnMainThread { [weak self] in
       guard let self, let bridge = self.bridge else { return }
 
       let loadId = UUID()
@@ -45,20 +47,20 @@ public final class AdtalosToBidNativeAdapter: NSObject, @preconcurrency AWMCusto
 
       if selfRender {
         let manager = AdtalosToBidNativeAdManager(loadId: loadId, bridge: bridge, adapter: self)
-        manager.resetForNewLoad()
         self.activeManagers[loadId] = manager
         manager.load(placementId: placementId)
       } else {
         let manager = AdtalosToBidNativeFeedAdManager(loadId: loadId, bridge: bridge, adapter: self)
-        manager.resetForNewLoad()
         self.activeManagers[loadId] = manager
         // App 显式配置优先于后台配置，未配置时默认使用自适应高度。
         let useFixedHeight: Bool
-        switch appConfig?["adtalos_use_fixed_height"] ?? custom?["adtalos_use_fixed_height"] {
+        let key = MediationConfigurationKey.useFixedHeight
+        let requestValue = bridge.adRequest?().options?[key]
+        switch requestValue ?? appConfig?[key] ?? custom?[key] {
         case let value as Bool:
           useFixedHeight = value
         case let value as String:
-          useFixedHeight = value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "true"
+          useFixedHeight = value.lowercased() == "true"
         default:
           useFixedHeight = false
         }
@@ -72,7 +74,7 @@ public final class AdtalosToBidNativeAdapter: NSObject, @preconcurrency AWMCusto
     }
   }
 
-  public func didReceive(_ result: AWMMediaBidResult!) {
+  public func didReceiveBidResult(_ result: AWMMediaBidResult) {
     DispatchQueue.main.async { [weak self] in
       guard let self, let id = self.latestLoadId else { return }
       self.activeManagers[id]?.handleBidResult(result)

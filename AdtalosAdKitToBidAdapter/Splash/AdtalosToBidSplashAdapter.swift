@@ -29,10 +29,10 @@ public final class AdtalosToBidSplashAdapter: NSObject, @preconcurrency AWMCusto
   }
 
   // MARK: - Ad Load
-  public func loadAd(withPlacementId placementId: String, parameter: AWMParameter) {
-    bottomView = parameter.extra[AWMAdLoadingParamSPCustomBottomView] as? UIView
+  public func loadAd(placementId: String, parameter: AWMParameter) {
+    bottomView = parameter.extra[WindMillConstant.BottomView] as? UIView
 
-    DispatchQueue.main.async { [weak self] in
+    AdtalosToBidAdapterUtils.loadOnMainThread { [weak self] in
       guard let self = self else { return }
 
       self.splashAd?.listener = nil
@@ -51,7 +51,9 @@ public final class AdtalosToBidSplashAdapter: NSObject, @preconcurrency AWMCusto
   }
 
   // MARK: - Ad Show
-  public func showSplashAd(in window: UIWindow!, parameter: AWMParameter!) {
+  public func showSplashAdInWindow(_ window: UIWindow, parameter: AWMParameter) {
+    bottomView = parameter.showExtra[WindMillConstant.BottomView] as? UIView
+      ?? parameter.extra[WindMillConstant.BottomView] as? UIView ?? bottomView
     guard splashAd != nil else {
       reportShowFailure()
       return
@@ -101,7 +103,7 @@ public final class AdtalosToBidSplashAdapter: NSObject, @preconcurrency AWMCusto
   }
 
   // MARK: - 回调客户端竞价结果
-  public func didReceive(_ result: AWMMediaBidResult!) {
+  public func didReceiveBidResult(_ result: AWMMediaBidResult) {
     AdtalosToBidAdapterUtils.applyBidResult(result, to: splashAd)
   }
 

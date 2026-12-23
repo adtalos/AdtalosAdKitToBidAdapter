@@ -11,32 +11,30 @@ import SDWebImage
 import UIKit
 import WindMillSDK
 
-// MARK: - AWMMediatedNativeAdData（自渲染）
+// MARK: - AWMMediatedNativeAdData
 
 final class AdtalosToBidNativeMaterialData: NSObject, AWMMediatedNativeAdData {
+  var title: String?
+  var desc: String?
+  var iconUrl: String?
+  var callToAction: String?
+  var rating: CGFloat = 0
+  var imageUrlList: [String]?
+  var adMode: AWMMediatedNativeAdMode
+  var adType: AWMNativeAdSlotAdType = .Feed
+  var interactionType: AWMNativeAdInteractionType = .Custorm
+  var networkId: WindMillAdn = .None
+  var videoCoverImage: AWMADImage?
+  var videoUrl: String?
+  var imageModelList: [AWMADImage]?
 
-  @objc var title: String = ""
-  @objc var desc: String = ""
-  @objc var iconUrl: String = ""
-  @objc var callToAction: String = ""
-  @objc var rating: Double = 0
-  @objc var imageUrlList: [Any]?
-  @objc var adMode: AWMMediatedNativeAdMode = AWMMediatedNativeAdMode(rawValue: 3)!  // large image
-  @objc var adType: AWMNativeAdSlotAdType = AWMNativeAdSlotAdType(rawValue: 1)!  // feed
-
-  private let interactionTypeStorage: AWMNativeAdInteractionType
-  @objc var interactionType: AWMNativeAdInteractionType {
-    interactionTypeStorage
+  override init() {
+    adMode = .NativeExpress
+    super.init()
   }
 
-  @objc var networkId: WindMillAdn = WindMillAdn(rawValue: -1)
-  @objc var videoCoverImage: AWMADImage?
-  @objc var videoUrl: String = ""
-  @objc var imageModelList: [AWMADImage]?
-
   init(response: NativeResponse) {
-    let interaction: AWMNativeAdInteractionType = AWMNativeAdInteractionType(rawValue: 0)
-    self.interactionTypeStorage = interaction
+    adMode = AdtalosToBidNativeMediatedAdUtils.adMode(for: response)
     super.init()
     title = response.title
     desc = response.desc
@@ -45,32 +43,17 @@ final class AdtalosToBidNativeMaterialData: NSObject, AWMMediatedNativeAdData {
     imageUrlList = response.imageURLList.isEmpty
       ? (response.imageURL.isEmpty ? [] : [response.imageURL]) : response.imageURLList
     videoUrl = response.videoURL
-    adMode = AdtalosToBidNativeMediatedAdUtils.adMode(for: response)
-    imageModelList = []
+    imageModelList = imageUrlList?.map { url in
+      let image = AWMADImage()
+      image.imageURL = url
+      image.width = CGFloat(response.imageWidth)
+      image.height = CGFloat(response.imageHeight)
+      return image
+    }
+    if response.hasVideo {
+      videoCoverImage = imageModelList?.first
+    }
   }
-}
-
-// MARK: - 信息流模板占位物料
-
-final class AdtalosToBidNativeTemplateStubData: NSObject, AWMMediatedNativeAdData {
-
-  @objc var title: String = ""
-  @objc var desc: String = ""
-  @objc var iconUrl: String = ""
-  @objc var callToAction: String = ""
-  @objc var rating: Double = 0
-  @objc var imageUrlList: [Any]?
-  @objc var adMode: AWMMediatedNativeAdMode = AWMMediatedNativeAdMode(rawValue: 5)!  // native express
-  @objc var adType: AWMNativeAdSlotAdType = AWMNativeAdSlotAdType(rawValue: 1)!
-
-  @objc var interactionType: AWMNativeAdInteractionType {
-    AWMNativeAdInteractionType(rawValue: 0)  // custorm
-  }
-
-  @objc var networkId: WindMillAdn = WindMillAdn(rawValue: -1)
-  @objc var videoCoverImage: AWMADImage?
-  @objc var videoUrl: String = ""
-  @objc var imageModelList: [AWMADImage]?
 }
 
 // MARK: - View creators
@@ -83,18 +66,15 @@ final class AdtalosToBidNativeSelfRenderViewCreator: NSObject,
   private let onUnregister: () -> Void
 
   private weak var rootViewController: UIViewController?
-  private lazy var placeholderInteractive = UIView(frame: .zero)
-  private lazy var emptyMedia = UIView(frame: .zero)
   private lazy var logoImageView: UIImageView = {
     let view = UIImageView(frame: CGRect(x: 0, y: 0, width: 20, height: 20))
     view.contentMode = .scaleAspectFit
     return view
   }()
-  private lazy var emptyDislike: UIButton = UIButton(type: .custom)
 
   private lazy var mainImageView: UIImageView = {
     let v = UIImageView()
-    v.contentMode = .scaleAspectFill
+    v.contentMode = .scaleAspectFit
     v.clipsToBounds = true
     return v
   }()
@@ -105,11 +85,11 @@ final class AdtalosToBidNativeSelfRenderViewCreator: NSObject,
     super.init()
   }
 
-  @objc var mediaView: UIView {
-    return nativeAd?.nativeResponse?.videoView ?? emptyMedia
+  var mediaView: UIView? {
+    return nativeAd?.nativeResponse?.videoView
   }
 
-  @objc var adLogoView: UIView {
+  var adLogoView: UIView? {
     let urlString = nativeAd?.nativeResponse?.logoURL ?? ""
     let url = urlString.isEmpty ? nil : URL(string: urlString)
     if logoImageView.sd_imageURL != url {
@@ -118,30 +98,21 @@ final class AdtalosToBidNativeSelfRenderViewCreator: NSObject,
     return logoImageView
   }
 
-  @objc var dislikeBtn: UIButton {
-    return emptyDislike
-  }
+  var dislikeBtn: UIButton? { nil }
 
-  @objc var imageView: UIImageView {
+  var imageView: UIImageView? {
     syncMainImageView()
     return mainImageView
   }
 
-  @objc var imageViewArray: [UIImageView] {
-    return []
-  }
-
-  @objc var interactiveView: UIView {
-    return placeholderInteractive
-  }
+  var imageViewArray: [UIImageView]? { nil }
 
   func refreshData() {
     syncMainImageView()
   }
 
-  func setRootViewController(_ viewController: UIViewController) {
+  func setRootViewController(_ viewController: UIViewController?) {
     rootViewController = viewController
-    return
   }
 
   func registerContainer(_ containerView: UIView, withClickableViews clickableViews: [UIView]) {
@@ -180,11 +151,6 @@ final class AdtalosToBidNativeFeedViewCreator: NSObject,
   private weak var rootViewController: UIViewController?
   private weak var container: UIView?
   private var frameObserver: NSKeyValueObservation?
-  private lazy var placeholderInteractive = UIView(frame: .zero)
-  private lazy var emptyMedia = UIView(frame: .zero)
-  private lazy var emptyLogo = UIView(frame: .zero)
-  private lazy var emptyDislike: UIButton = UIButton(type: .custom)
-  private lazy var emptyImage = UIImageView()
 
   init(feedAd: FeedAd, onRefreshData: (() -> Void)? = nil, onUnregister: @escaping () -> Void) {
     self.feedAd = feedAd
@@ -193,34 +159,21 @@ final class AdtalosToBidNativeFeedViewCreator: NSObject,
     super.init()
   }
 
-  @objc var mediaView: UIView {
-    return emptyMedia
-  }
+  var mediaView: UIView? { nil }
 
-  @objc var adLogoView: UIView {
-    return emptyLogo
-  }
+  var adLogoView: UIView? { nil }
 
-  @objc var dislikeBtn: UIButton {
-    return emptyDislike
-  }
+  var dislikeBtn: UIButton? { nil }
 
-  @objc var imageView: UIImageView {
-    return emptyImage
-  }
+  var imageView: UIImageView? { nil }
 
-  @objc var imageViewArray: [UIImageView] {
-    return []
-  }
-
-  @objc var interactiveView: UIView {
-    return placeholderInteractive
-  }
+  var imageViewArray: [UIImageView]? { nil }
 
   func refreshData() {
+    onRefreshData?()
   }
 
-  func setRootViewController(_ viewController: UIViewController) {
+  func setRootViewController(_ viewController: UIViewController?) {
     rootViewController = viewController
   }
 
@@ -283,15 +236,18 @@ final class AdtalosToBidNativeFeedViewCreator: NSObject,
 enum AdtalosToBidNativeMediatedAdUtils {
   static func adMode(for response: NativeResponse) -> AWMMediatedNativeAdMode {
     if response.hasVideo {
-      return AWMMediatedNativeAdMode(rawValue: 14)!
+      return .Video
     }
     if response.imageURLList.count > 1 {
-      return AWMMediatedNativeAdMode(rawValue: 4)!
+      return .GroupImage
     }
-    return AWMMediatedNativeAdMode(rawValue: 3)!
+    return .LargeImage
   }
 
   static func isSelfRender(customInfo: [String: Any]?) -> Bool {
+    if let isExpress = customInfo?["isExpress"] as? Bool {
+      return !isExpress
+    }
     guard let raw = customInfo?["isExpress"] as? String else { return false }
     return raw.lowercased() == "false"
   }

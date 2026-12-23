@@ -14,6 +14,7 @@ import WindMillSDK
 public final class AdtalosToBidBannerAdapter: NSObject, @preconcurrency AWMCustomBannerAdapter {
   private weak var bridge: AWMCustomBannerAdapterBridge?
   private var bannerAd: BannerAd?
+  private weak var bannerView: UIView?
   private let bannerDelegate = AdtalosToBidBannerDelegate()
 
   public required init(bridge: AWMCustomBannerAdapterBridge) {
@@ -26,14 +27,14 @@ public final class AdtalosToBidBannerAdapter: NSObject, @preconcurrency AWMCusto
     bannerAd?.isLoaded ?? false
   }
 
-  public func loadAd(withPlacementId placementId: String, parameter: AWMParameter) {
-    DispatchQueue.main.async { [weak self] in
+  public func loadAd(placementId: String, parameter: AWMParameter) {
+    AdtalosToBidAdapterUtils.loadOnMainThread { [weak self] in
       guard let self else { return }
       let width = UIScreen.main.bounds.width
       let height = width * 5 / 32
 
       let expectSize: CGSize = {
-        if let sizeValue = parameter.extra[AWMAdLoadingParamBannerExpectSize] as? NSValue {
+        if let sizeValue = parameter.extra[WindMillConstant.AdSize] as? NSValue {
           return sizeValue.cgSizeValue
         }
         if let sizeStr = parameter.customInfo?["adSize"] as? String {
@@ -45,6 +46,7 @@ public final class AdtalosToBidBannerAdapter: NSObject, @preconcurrency AWMCusto
       let frame = CGRect(
         origin: .zero, size: expectSize == .zero ? CGSize(width: width, height: height) : expectSize)
       let bannerAd = BannerAd(frame: frame, unitID: placementId)
+      self.bannerView = nil
       self.bannerAd = bannerAd
       bannerAd.listener = bannerDelegate
       bannerAd.autoRetry = 0
@@ -53,14 +55,15 @@ public final class AdtalosToBidBannerAdapter: NSObject, @preconcurrency AWMCusto
     }
   }
 
-  public func didReceive(_ result: AWMMediaBidResult!) {
+  public func didReceiveBidResult(_ result: AWMMediaBidResult) {
     AdtalosToBidAdapterUtils.applyBidResult(result, to: bannerAd)
   }
 
   @MainActor
   public func destory() {
     let ad = bannerAd
-    bannerAd?.view?.removeFromSuperview()
+    bannerView?.removeFromSuperview()
+    bannerView = nil
     bannerAd?.listener = nil
     AdtalosToBidAdapterUtils.reportToBidEvent(.tobidDestroy, ad: ad)
     bannerAd?.destroy()
@@ -77,9 +80,15 @@ public final class AdtalosToBidBannerAdapter: NSObject, @preconcurrency AWMCusto
     bannerDelegate.didLoad = { [weak self] in
       DispatchQueue.main.async { [weak self] in
         guard let self, let ad = self.bannerAd else { return }
+        guard let view = ad.view else {
+          let error = AdtalosToBidAdapterUtils.makeError("Banner view unavailable", code: -4001)
+          self.bridge?.bannerAd(self, didLoadFailWithError: error, ext: nil)
+          return
+        }
+        self.bannerView = view
         let ext = AdtalosToBidAdapterUtils.ecpmExt(fromPrice: ad.price)
-        self.bridge?.bannerAd(self, didAdServerResponse: ad.view, ext: ext)
-        self.bridge?.bannerAd(self, didLoad: ad.view)
+        self.bridge?.bannerAd(self, didAdServerResponse: view, ext: ext)
+        self.bridge?.bannerAd(self, didLoad: view)
       }
     }
 
@@ -93,30 +102,30 @@ public final class AdtalosToBidBannerAdapter: NSObject, @preconcurrency AWMCusto
 
     bannerDelegate.didShow = { [weak self] in
       DispatchQueue.main.async { [weak self] in
-        guard let self, let ad = self.bannerAd else { return }
-        AdtalosToBidAdapterUtils.reportToBidEvent(.tobidShow, ad: ad)
-        self.bridge?.bannerAdDidBecomeVisible(self, bannerView: ad.view)
+        guard let self, let view = self.bannerView else { return }
+        AdtalosToBidAdapterUtils.reportToBidEvent(.tobidShow, ad: self.bannerAd)
+        self.bridge?.bannerAdDidBecomeVisible(self, bannerView: view)
       }
     }
 
     bannerDelegate.didClick = { [weak self] in
       DispatchQueue.main.async { [weak self] in
-        guard let self, let ad = self.bannerAd else { return }
-        self.bridge?.bannerAdDidClick(self, bannerView: ad.view)
+        guard let self, let view = self.bannerView else { return }
+        self.bridge?.bannerAdDidClick(self, bannerView: view)
       }
     }
 
     bannerDelegate.didLeaveApplication = { [weak self] in
       DispatchQueue.main.async { [weak self] in
-        guard let self, let ad = self.bannerAd else { return }
-        self.bridge?.bannerAdWillLeaveApplication(self, bannerAdView: ad.view)
+        guard let self, let view = self.bannerView else { return }
+        self.bridge?.bannerAdWillLeaveApplication(self, bannerAdView: view)
       }
     }
 
     bannerDelegate.didClose = { [weak self] in
       DispatchQueue.main.async { [weak self] in
-        guard let self, let ad = self.bannerAd else { return }
-        self.bridge?.bannerAdDidClosed(self, bannerView: ad.view)
+        guard let self, let view = self.bannerView else { return }
+        self.bridge?.bannerAdDidClosed(self, bannerView: view)
       }
     }
   }

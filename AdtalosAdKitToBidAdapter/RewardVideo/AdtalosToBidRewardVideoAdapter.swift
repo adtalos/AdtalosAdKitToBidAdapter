@@ -19,7 +19,7 @@ public final class AdtalosToBidRewardVideoAdapter: NSObject,
   private var rewardVideoAd: RewardVideoAd?
   private let rewardVideoDelegate = AdtalosToBidRewardVideoDelegate()
 
-  public required init!(bridge: (any AWMCustomRewardedVideoAdapterBridge)!) {
+  public required init(bridge: AWMCustomRewardedVideoAdapterBridge) {
     self.bridge = bridge
     super.init()
     bindDelegate()
@@ -34,8 +34,8 @@ public final class AdtalosToBidRewardVideoAdapter: NSObject,
     return rewardVideoAd?.isLoaded ?? false
   }
 
-  public func loadAd(withPlacementId placementId: String, parameter: AWMParameter) {
-    DispatchQueue.main.async { [weak self] in
+  public func loadAd(placementId: String, parameter: AWMParameter) {
+    AdtalosToBidAdapterUtils.loadOnMainThread { [weak self] in
       guard let self = self else { return }
       let rewardVideoAd = RewardVideoAd(unitID: placementId)
       self.rewardVideoAd = rewardVideoAd
@@ -47,29 +47,21 @@ public final class AdtalosToBidRewardVideoAdapter: NSObject,
     }
   }
 
-  public func showAd(
-    fromRootViewController viewController: UIViewController, parameter: AWMParameter
-  ) -> Bool {
-    guard rewardVideoAd != nil else {
+  @MainActor
+  public func showAdFromRootViewController(
+    _ viewController: UIViewController, parameter: AWMParameter
+  ) {
+    if rewardVideoAd?.show() != true {
       reportShowFailure()
-      return false
     }
-
-    DispatchQueue.main.async { [weak self] in
-      guard let self = self, let rewardVideoAd = self.rewardVideoAd else { return }
-      if !rewardVideoAd.show() {
-        self.reportShowFailure()
-      }
-    }
-    return true
   }
 
   private func reportShowFailure() {
     let error = AdtalosToBidAdapterUtils.makeError("Reward video not ready", code: -2001)
-    bridge?.rewardedVideoAdDidShowFailed?(self, error: error)
+    bridge?.rewardedVideoAdDidShowFailed(self, error: error)
   }
 
-  public func didReceive(_ result: AWMMediaBidResult!) {
+  public func didReceiveBidResult(_ result: AWMMediaBidResult) {
     AdtalosToBidAdapterUtils.applyBidResult(result, to: rewardVideoAd)
   }
 
@@ -96,8 +88,8 @@ public final class AdtalosToBidRewardVideoAdapter: NSObject,
       DispatchQueue.main.async { [weak self] in
         guard let self = self, let ad = self.rewardVideoAd else { return }
         let ext = AdtalosToBidAdapterUtils.ecpmExt(fromPrice: ad.price)
-        self.bridge?.rewardedVideoAd?(self, didAdServerResponseWithExt: ext)
-        self.bridge?.rewardedVideoAdDidLoad?(self)
+        self.bridge?.rewardedVideoAd(self, didAdServerResponseWithExt: ext)
+        self.bridge?.rewardedVideoAdDidLoad(self)
       }
     }
 
@@ -105,7 +97,7 @@ public final class AdtalosToBidRewardVideoAdapter: NSObject,
       DispatchQueue.main.async { [weak self] in
         guard let self = self else { return }
         let error = AdtalosToBidAdapterUtils.makeError("Reward video load failed", code: -2001)
-        self.bridge?.rewardedVideoAd?(self, didLoadFailWithError: error, ext: nil)
+        self.bridge?.rewardedVideoAd(self, didLoadFailWithError: error, ext: nil)
       }
     }
 
@@ -113,41 +105,38 @@ public final class AdtalosToBidRewardVideoAdapter: NSObject,
       DispatchQueue.main.async { [weak self] in
         guard let self = self else { return }
         AdtalosToBidAdapterUtils.reportToBidEvent(.tobidShow, ad: self.rewardVideoAd)
-        self.bridge?.rewardedVideoAdDidVisible?(self)
+        self.bridge?.rewardedVideoAdDidVisible(self)
       }
     }
 
     rewardVideoDelegate.didClick = { [weak self] in
       DispatchQueue.main.async { [weak self] in
         guard let self = self else { return }
-        self.bridge?.rewardedVideoAdDidClick?(self)
+        self.bridge?.rewardedVideoAdDidClick(self)
       }
     }
 
     rewardVideoDelegate.didClose = { [weak self] in
       DispatchQueue.main.async { [weak self] in
         guard let self = self else { return }
-        self.bridge?.rewardedVideoAdWillClose?(self)
-        self.bridge?.rewardedVideoAdDidClose?(self)
+        self.bridge?.rewardedVideoAdWillClose(self)
+        self.bridge?.rewardedVideoAdDidClose(self)
       }
     }
 
     rewardVideoDelegate.didRewarded = { [weak self] _ in
       DispatchQueue.main.async { [weak self] in
         guard let self, let bridge = self.bridge else { return }
-        let info = WindMillRewardInfo()
-        info.isCompeltedView = true
-        if let request = bridge.adRequest() {
-          info.userId = request.userId
-        }
-        self.bridge?.rewardedVideoAd?(self, didRewardSuccessWith: info)
+        let info = WindMillRewardInfo(isCompeltedView: true)
+        info.userId = bridge.adRequest?().userId
+        bridge.rewardedVideoAd(self, didRewardSuccessWithInfo: info)
       }
     }
 
     rewardVideoDelegate.didPlayFinish = { [weak self] in
       DispatchQueue.main.async { [weak self] in
         guard let self = self else { return }
-        self.bridge?.rewardedVideoAd?(self, didPlayFinishWithError: nil)
+        self.bridge?.rewardedVideoAd(self, didPlayFinishWithError: nil)
       }
     }
 
@@ -155,7 +144,7 @@ public final class AdtalosToBidRewardVideoAdapter: NSObject,
       DispatchQueue.main.async { [weak self] in
         guard let self = self else { return }
         let error = AdtalosToBidAdapterUtils.makeError("Reward video playback failed", code: -2002)
-        self.bridge?.rewardedVideoAd?(self, didPlayFinishWithError: error)
+        self.bridge?.rewardedVideoAd(self, didPlayFinishWithError: error)
       }
     }
   }

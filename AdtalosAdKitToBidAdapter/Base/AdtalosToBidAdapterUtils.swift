@@ -18,11 +18,19 @@ enum ToBidAdapterEvent: Int32 {
 }
 
 enum AdtalosToBidAdapterUtils {
-  static let adapterSDKVersion: String = "1.0.4"
+  static let adapterSDKVersion: String = "1.0.5"
+
+  static func loadOnMainThread(_ load: @escaping @MainActor () -> Void) {
+    guard Thread.isMainThread else {
+      DispatchQueue.main.async { load() }
+      return
+    }
+    MainActor.assumeIsolated(load)
+  }
 
   static func ecpmExt(fromPrice price: Int64) -> [String: Any] {
     [
-      AWMMediaAdLoadingExtECPM: String(max(0, price))
+      WindMillConstant.ECPM: String(max(0, price))
     ]
   }
 
@@ -37,9 +45,25 @@ enum AdtalosToBidAdapterUtils {
   static func applyBidResult(_ result: AWMMediaBidResult, to ad: BaseAd?) {
     guard let ad else { return }
     if result.win {
-      ad.sendWinNotice(Int64(result.winnerPrice))
+      ad.sendWinNotice(result.winnerPrice)
     } else {
-      ad.sendLossNotice(.otherFilter)
+      ad.sendLossNotice(lossReason(from: result.bidResult.reason))
+    }
+  }
+
+  static func lossReason(from reason: TBReason) -> LossReason {
+    switch reason {
+    case .aboveBottomPrice:
+      return .bidPriceFilter
+    case .timeout:
+      return .timeoutFilter
+    case .blockCompetingProducts:
+      return .completeFilter
+    case .none, .noFill, .bidFailed, .cacheExpired, .blockFrequencyControl, .blockMaterial, .other,
+      .custom:
+      return .otherFilter
+    @unknown default:
+      return .otherFilter
     }
   }
 

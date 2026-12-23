@@ -95,7 +95,7 @@ public final class AdtalosToBidCustomConfigAdapter: NSObject, AWMCustomConfigAda
   }
 
   public func basedOnCustomAdapterVersion() -> AWMCustomAdapterVersion {
-    return AWMCustomAdapterVersion1_0
+    .V2_0
   }
 
   public func adapterVersion() -> String {
@@ -106,10 +106,10 @@ public final class AdtalosToBidCustomConfigAdapter: NSObject, AWMCustomConfigAda
     SDK.sdkVersion
   }
 
-  public func initializeAdapter(withConfiguration initConfig: AWMSdkInitConfig!) {
-    let extra = initConfig.extra
-    let token = (extra?["AdtalosToken"] as? String) ?? ""
-    let appToken = (extra?["AdtalosAppToken"] as? String) ?? ""
+  public func initializeAdapter(configuration: AWMSdkInitConfig) {
+    let extra = configuration.extra
+    let token = (extra[MediationConfigurationKey.token] as? String) ?? ""
+    let appToken = (extra[MediationConfigurationKey.appToken] as? String) ?? ""
     let joinKey = Self.presetJoinKey ?? JoinKey()
     let joinKey2 = Self.presetJoinKey2 ?? JoinKey()
 
@@ -127,20 +127,19 @@ public final class AdtalosToBidCustomConfigAdapter: NSObject, AWMCustomConfigAda
       joinKey2: joinKey2
     )
 
-    SDK.setAdnInfo(
-      platform: "tobid",
-      version: AdtalosToBidAdapterUtils.adapterSDKVersion
-    )
-
-    AdtalosToBidAdapterUtils.reportToBidEvent(.tobidInit, ad: nil)
-
-    DispatchQueue.main.async { [weak self] in
-      guard let self else { return }
+    // 5.x 可能在后台线程发起初始化，切到主线程期间需要保留适配器和回调对象。
+    AdtalosToBidAdapterUtils.loadOnMainThread { [bridge] in
+      bridge?.initializeAdapterBefore(self, config: config)
+      SDK.setAdnInfo(
+        platform: ADNPlatform.toBid,
+        version: AdtalosToBidAdapterUtils.adapterSDKVersion
+      )
+      AdtalosToBidAdapterUtils.reportToBidEvent(.tobidInit, ad: nil)
       SDK.initialize(config)
-      self.bridge?.initializeAdapterSuccess(self)
+      bridge?.initializeAdapterSuccess(self)
     }
   }
 
-  public func didRequestAdPrivacyConfigUpdate(_ config: [AnyHashable: Any]) {
+  public func didRequestAdPrivacyConfigUpdate(_ config: [String: Any]) {
   }
 }

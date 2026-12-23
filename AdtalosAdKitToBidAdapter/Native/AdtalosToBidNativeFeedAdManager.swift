@@ -19,8 +19,9 @@ final class AdtalosToBidNativeFeedAdManager: NSObject, Listener, VideoListener,
   weak var adapter: AdtalosToBidNativeAdapter?
 
   private var feedAd: FeedAd?
-  private var callbackToken: AnyObject?
+  private var callbackToken: UIView?
   private var didReceiveRendered = false
+  private var didRequestRender = false
 
   init(loadId: UUID, bridge: AWMCustomNativeAdapterBridge?, adapter: AdtalosToBidNativeAdapter?) {
     self.loadId = loadId
@@ -29,13 +30,8 @@ final class AdtalosToBidNativeFeedAdManager: NSObject, Listener, VideoListener,
     super.init()
   }
 
-  func resetForNewLoad() {
-    didReceiveRendered = false
-    callbackToken = nil
-  }
-
   var isMediatedAdReady: Bool {
-    feedAd?.isLoaded ?? false
+    callbackToken != nil && feedAd?.isLoaded == true
   }
 
   @MainActor
@@ -55,14 +51,14 @@ final class AdtalosToBidNativeFeedAdManager: NSObject, Listener, VideoListener,
     ad.load()
   }
 
-  func handleBidResult(_ result: AWMMediaBidResult!) {
+  func handleBidResult(_ result: AWMMediaBidResult) {
     guard let ad = feedAd else { return }
     if result.win {
-      let bidPrice = Int64(result.winnerPrice)
+      let bidPrice = result.winnerPrice
       guard ad.price == bidPrice else { return }
       ad.sendWinNotice(bidPrice)
     } else {
-      ad.sendLossNotice(.otherFilter)
+      ad.sendLossNotice(AdtalosToBidAdapterUtils.lossReason(from: result.bidResult.reason))
     }
   }
 
@@ -101,31 +97,30 @@ final class AdtalosToBidNativeFeedAdManager: NSObject, Listener, VideoListener,
   private func deliverLoadedOnMain() {
     guard let adapter, let bridge else { return }
     guard let feedAd, feedAd.isLoaded, let feedView = feedAd.view else {
-      bridge.nativeAd?(
+      bridge.nativeAd(
         adapter,
         didLoadFailWithError: AdtalosToBidAdapterUtils.makeError("Feed ad not ready", code: -5002))
       return
     }
 
-    callbackToken = feedAd.view
+    callbackToken = feedView
     let ext = AdtalosToBidAdapterUtils.ecpmExt(fromPrice: feedAd.price)
-    bridge.nativeAd?(adapter, didAdServerResponseWithExt: ext)
+    bridge.nativeAd(adapter, didAdServerResponseWithExt: ext)
 
     let viewCreator = AdtalosToBidNativeFeedViewCreator(feedAd: feedAd) { [weak self] in
       self?.handleFeedRefreshData()
     } onUnregister: { [weak self] in
       self?.releaseHeldAdAfterUnregister()
     }
-    let mediated = AWMMediatedNativeAd()
-    mediated.originMediatedNativeAd = feedView
-    mediated.viewCreator = viewCreator
+    let mediated = AWMMediatedNativeAd(
+      data: AdtalosToBidNativeMaterialData(), viewCreator: viewCreator, originAd: feedView)
     mediated.view = feedView
-    bridge.nativeAd?(adapter, didLoadWith: [mediated])
+    bridge.nativeAd(adapter, didLoadWithNativeAds: [mediated])
   }
 
   func onFailedToLoad(_ error: Error) {
     guard let adapter, let bridge else { return }
-    bridge.nativeAd?(adapter, didLoadFailWithError: error as NSError)
+    bridge.nativeAd(adapter, didLoadFailWithError: error)
   }
 
   func onRendered() {
@@ -134,71 +129,72 @@ final class AdtalosToBidNativeFeedAdManager: NSObject, Listener, VideoListener,
   }
 
   private func handleFeedRefreshData() {
-    guard didReceiveRendered else { return }
+    didRequestRender = true
     notifyRenderSuccessIfNeeded()
   }
 
   private func notifyRenderSuccessIfNeeded() {
+    // FeedAd.view 可能在 ToBid 请求刷新前同步触发 onRendered。
+    guard didReceiveRendered, didRequestRender else { return }
+    didReceiveRendered = false
     DispatchQueue.main.async { [weak self] in
-      guard let self, let adapter, let bridge else { return }
-      if let view = self.feedAd?.view {
-        bridge.nativeAd?(adapter, renderSuccessWithExpressView: view)
-      }
+      guard let self, let adapter, let bridge, let view = self.callbackToken else { return }
+      bridge.nativeAd(adapter, renderSuccessWithExpressView: view)
     }
   }
 
   func onShown() {
     AdtalosToBidAdapterUtils.reportToBidEvent(.tobidShow, ad: feedAd)
     guard let adapter, let bridge, let token = callbackToken else { return }
-    bridge.nativeAd?(adapter, didVisibleWithMediatedNativeAd: token)
+    bridge.nativeAd(adapter, didVisibleWithMediatedNativeAd: token)
   }
 
   func onClicked() {
     guard let adapter, let bridge, let token = callbackToken else { return }
-    bridge.nativeAd?(adapter, didClickWithMediatedNativeAd: token)
+    bridge.nativeAd(adapter, didClickWithMediatedNativeAd: token)
   }
 
   func onLeftApplication() {
     guard let adapter, let bridge, let token = callbackToken else { return }
-    bridge.nativeAd?(adapter, willPresentFullScreenModalWithMediatedNativeAd: token)
+    bridge.nativeAd(adapter, willPresentFullScreenModalWithMediatedNativeAd: token)
   }
 
   func onClosed() {
     guard let adapter, let bridge, let token = callbackToken else { return }
-    bridge.nativeAd?(adapter, didClose: token, closeReasons: [])
+    bridge.nativeAd(adapter, didClose: token, closeReasons: [])
   }
 
   func onVideoLoad(_ metadata: VideoMetadata) {}
   
   func onVideoStart() {
-    reportVideoState(.started)
+    reportVideoState(.Started)
   }
   
   func onVideoPlay() {
-    reportVideoState(.started)
+    reportVideoState(.Started)
   }
   
   func onVideoPause() {
-    reportVideoState(.paused)
+    reportVideoState(.Paused)
   }
   
   func onVideoEnd() {
-    reportVideoState(.stoped)
+    reportVideoState(.Finished)
   }
   
   func onVideoVolumeChange(_ volume: Double, muted: Bool) {}
   func onVideoTimeUpdate(_ currentTime: Double, duration: Double) {}
   
   func onVideoError() {
-    reportVideoState(.error)
+    reportVideoState(.Error)
   }
   
   func onVideoBreak() {
-    reportVideoState(.stoped)
+    reportVideoState(.Stoped)
   }
   
   private func reportVideoState(_ state: WindMillMediaPlayerStatus) {
     guard let adapter, let bridge, let token = callbackToken else { return }
-    bridge.nativeAd?(adapter, videoStateDidChangedWithState: state, andNativeAd: token)
+    bridge.nativeAd(adapter, videoStateDidChangedWithState: state, andNativeAd: token)
   }
 }

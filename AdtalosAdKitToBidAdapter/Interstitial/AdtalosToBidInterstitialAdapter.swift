@@ -28,8 +28,8 @@ public final class AdtalosToBidInterstitialAdapter: NSObject,
     interstitialAd?.isLoaded ?? false
   }
 
-  public func loadAd(withPlacementId placementId: String, parameter: AWMParameter) {
-    DispatchQueue.main.async { [weak self] in
+  public func loadAd(placementId: String, parameter: AWMParameter) {
+    AdtalosToBidAdapterUtils.loadOnMainThread { [weak self] in
       guard let self else { return }
       let interstitialAd = InterstitialAd(unitID: placementId)
       self.interstitialAd = interstitialAd
@@ -41,29 +41,21 @@ public final class AdtalosToBidInterstitialAdapter: NSObject,
     }
   }
 
-  public func showAd(
-    fromRootViewController viewController: UIViewController, parameter: AWMParameter
-  ) -> Bool {
-    guard interstitialAd != nil else {
+  @MainActor
+  public func showAdFromRootViewController(
+    _ viewController: UIViewController, parameter: AWMParameter
+  ) {
+    if interstitialAd?.show() != true {
       reportShowFailure()
-      return false
     }
-
-    DispatchQueue.main.async { [weak self] in
-      guard let self = self, let interstitialAd = self.interstitialAd else { return }
-      if !interstitialAd.show() {
-        self.reportShowFailure()
-      }
-    }
-    return true
   }
 
   private func reportShowFailure() {
     let error = AdtalosToBidAdapterUtils.makeError("Interstitial not ready", code: -1001)
-    bridge?.interstitialAdDidShowFailed?(self, error: error)
+    bridge?.interstitialAdDidShowFailed(self, error: error)
   }
 
-  public func didReceive(_ result: AWMMediaBidResult!) {
+  public func didReceiveBidResult(_ result: AWMMediaBidResult) {
     AdtalosToBidAdapterUtils.applyBidResult(result, to: interstitialAd)
   }
 
@@ -89,8 +81,8 @@ public final class AdtalosToBidInterstitialAdapter: NSObject,
       DispatchQueue.main.async { [weak self] in
         guard let self, let ad = self.interstitialAd else { return }
         let ext = AdtalosToBidAdapterUtils.ecpmExt(fromPrice: ad.price)
-        self.bridge?.interstitialAd?(self, didAdServerResponseWithExt: ext)
-        self.bridge?.interstitialAdDidLoad?(self)
+        self.bridge?.interstitialAd(self, didAdServerResponseWithExt: ext)
+        self.bridge?.interstitialAdDidLoad(self)
       }
     }
 
@@ -98,7 +90,7 @@ public final class AdtalosToBidInterstitialAdapter: NSObject,
       DispatchQueue.main.async { [weak self] in
         guard let self else { return }
         let error = AdtalosToBidAdapterUtils.makeError("Interstitial load failed", code: -1001)
-        self.bridge?.interstitialAd?(self, didLoadFailWithError: error, ext: nil)
+        self.bridge?.interstitialAd(self, didLoadFailWithError: error, ext: nil)
       }
     }
 
@@ -106,28 +98,28 @@ public final class AdtalosToBidInterstitialAdapter: NSObject,
       DispatchQueue.main.async { [weak self] in
         guard let self else { return }
         AdtalosToBidAdapterUtils.reportToBidEvent(.tobidShow, ad: self.interstitialAd)
-        self.bridge?.interstitialAdDidVisible?(self)
+        self.bridge?.interstitialAdDidVisible(self)
       }
     }
 
     interstitialDelegate.didClick = { [weak self] in
       DispatchQueue.main.async { [weak self] in
         guard let self else { return }
-        self.bridge?.interstitialAdDidClick?(self)
+        self.bridge?.interstitialAdDidClick(self)
       }
     }
 
     interstitialDelegate.didClose = { [weak self] in
       DispatchQueue.main.async { [weak self] in
         guard let self else { return }
-        self.bridge?.interstitialAdDidClose?(self)
+        self.bridge?.interstitialAdDidClose(self)
       }
     }
 
     interstitialDelegate.didPlayFinish = { [weak self] in
       DispatchQueue.main.async { [weak self] in
         guard let self else { return }
-        self.bridge?.interstitialAd?(self, didPlayFinishWithError: nil)
+        self.bridge?.interstitialAd(self, didPlayFinishWithError: nil)
       }
     }
 
@@ -135,7 +127,7 @@ public final class AdtalosToBidInterstitialAdapter: NSObject,
       DispatchQueue.main.async { [weak self] in
         guard let self else { return }
         let error = AdtalosToBidAdapterUtils.makeError("Interstitial playback failed", code: -1002)
-        self.bridge?.interstitialAd?(self, didPlayFinishWithError: error)
+        self.bridge?.interstitialAd(self, didPlayFinishWithError: error)
       }
     }
   }
