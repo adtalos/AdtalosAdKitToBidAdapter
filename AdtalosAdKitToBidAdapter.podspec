@@ -9,7 +9,7 @@
 Pod::Spec.new do |spec|
 
   spec.name         = "AdtalosAdKitToBidAdapter"
-  spec.version      = "1.0.5"
+  spec.version      = "1.0.6"
   spec.summary      = "AdtalosAdKit 广告 SDK 的ToBid Adapter"
 
   spec.description  = <<-DESC
@@ -26,17 +26,27 @@ Pod::Spec.new do |spec|
 
   spec.static_framework = true
 
-  spec.source_files = "AdtalosAdKitToBidAdapter/**/*.swift"
-
   spec.source = {
     :git => "https://github.com/adtalos/AdtalosAdKitToBidAdapter.git",
     :tag => spec.version.to_s
   }
 
   spec.dependency 'AdtalosAdKit', '~> 1.1.10'
-  spec.dependency 'ToBid-iOS', '~> 5.11.0'
   spec.dependency 'SDWebImage'
-  
+
+  adapter_sources = 'AdtalosAdKitToBidAdapter/**/*.swift'
+  spec.default_subspecs = 'Release'
+
+  spec.subspec 'Release' do |release|
+    release.source_files = adapter_sources
+    release.dependency 'ToBid-iOS', '~> 5.11.0'
+  end
+
+  spec.subspec 'RC' do |rc|
+    rc.source_files = adapter_sources
+    rc.dependency 'ToBid-iOS-RC', '~> 5.11.0'
+  end
+
   spec.pod_target_xcconfig = {
     'IPHONEOS_DEPLOYMENT_TARGET' => '12.0'
   }
