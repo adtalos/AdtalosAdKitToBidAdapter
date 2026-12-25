@@ -108,8 +108,8 @@ public final class AdtalosToBidCustomConfigAdapter: NSObject, AWMCustomConfigAda
 
   public func initializeAdapter(configuration: AWMSdkInitConfig) {
     let extra = configuration.extra
-    let token = (extra[MediationConfigurationKey.token] as? String) ?? ""
-    let appToken = (extra[MediationConfigurationKey.appToken] as? String) ?? ""
+    let token = (extra["AdtalosToken"] as? String) ?? ""
+    let appToken = (extra["AdtalosAppToken"] as? String) ?? ""
     let joinKey = Self.presetJoinKey ?? JoinKey()
     let joinKey2 = Self.presetJoinKey2 ?? JoinKey()
 
@@ -131,7 +131,7 @@ public final class AdtalosToBidCustomConfigAdapter: NSObject, AWMCustomConfigAda
     AdtalosToBidAdapterUtils.loadOnMainThread { [bridge] in
       bridge?.initializeAdapterBefore(self, config: config)
       SDK.setAdnInfo(
-        platform: ADNPlatform.toBid,
+        platform: "tobid",
         version: AdtalosToBidAdapterUtils.adapterSDKVersion
       )
       AdtalosToBidAdapterUtils.reportToBidEvent(.tobidInit, ad: nil)

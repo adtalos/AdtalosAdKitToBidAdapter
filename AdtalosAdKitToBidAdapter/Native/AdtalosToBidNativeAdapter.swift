@@ -54,7 +54,7 @@ public final class AdtalosToBidNativeAdapter: NSObject, @preconcurrency AWMCusto
         self.activeManagers[loadId] = manager
         // App 显式配置优先于后台配置，未配置时默认使用自适应高度。
         let useFixedHeight: Bool
-        let key = MediationConfigurationKey.useFixedHeight
+        let key = "adtalos_use_fixed_height"
         let requestValue = bridge.adRequest?().options?[key]
         switch requestValue ?? appConfig?[key] ?? custom?[key] {
         case let value as Bool:

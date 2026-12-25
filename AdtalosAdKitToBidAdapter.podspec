@@ -22,7 +22,7 @@ Pod::Spec.new do |spec|
 
   spec.author             = { "xinyihulian" => "developer_apple@adtalos.com" }
   
-  spec.ios.deployment_target = "12.0"
+  spec.ios.deployment_target = "13.0"
 
   spec.static_framework = true
 
@@ -46,10 +46,6 @@ Pod::Spec.new do |spec|
     rc.source_files = adapter_sources
     rc.dependency 'ToBid-iOS-RC', '~> 5.11.0'
   end
-
-  spec.pod_target_xcconfig = {
-    'IPHONEOS_DEPLOYMENT_TARGET' => '12.0'
-  }
 
   spec.swift_versions = ["5.7"]
 
